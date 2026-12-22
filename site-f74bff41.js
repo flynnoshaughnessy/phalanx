@@ -73,18 +73,101 @@ function enableScrollReveals() {
 }
 enableScrollReveals();
 
-const stagePhoto = document.querySelector('#stage-photo');
-const stages = document.querySelectorAll('details[name="phase"]');
-stages.forEach(stage => {
-  stage.addEventListener('toggle', () => {
-    if (!stage.open) return;
-    stages.forEach(other => {
-      if (stage !== other) other.open = false;
+function setupDelivery() {
+  const rows = Array.from(document.querySelectorAll('details[name="phase"]'));
+  if (!rows.length) return;
+  const list = rows[0].parentElement;
+  const firstPhoto = document.querySelector('#stage-photo');
+  const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const ease = 'cubic-bezier(.25,.65,.25,1)';
+  let selected = rows.find(row => row.open);
+  let requestedPhoto = firstPhoto;
+  let width;
+
+  // Keep native disclosure and keyboard behavior. Manage exclusivity here so
+  // the outgoing answer can finish closing while the next one expands.
+  const stages = rows.map((row, i) => {
+    row.removeAttribute('name');
+    const photo = i === 0 ? firstPhoto : new Image();
+    if (i) {
+      photo.alt = row.dataset.alt;
+      photo.loading = 'lazy';
+      photo.setAttribute('aria-hidden', 'true');
+      photo.src = 'images/' + row.dataset.photo + '.webp';
+      firstPhoto.parentElement.append(photo);
+    }
+    row.querySelector('summary').addEventListener('click', event => {
+      event.preventDefault();
+      selected = selected === row ? null : row;
+      if (selected) showPhoto(photo);
+      transition();
     });
-    stagePhoto.src = 'images/' + stage.dataset.photo + '.webp';
-    stagePhoto.alt = stage.dataset.alt;
+    return {row, photo, answer:row.querySelector('p')};
   });
-});
+
+  async function showPhoto(photo) {
+    requestedPhoto = photo;
+    try { await photo.decode(); } catch { return; }
+    if (photo !== requestedPhoto) return;
+    for (const item of stages) {
+      item.photo.setAttribute('aria-hidden', String(item.photo !== photo));
+    }
+  }
+
+  function settle(item) {
+    item.row.open = item.row === selected;
+    item.row.classList.remove('closing');
+    item.slide?.cancel();
+    item.fade?.cancel();
+    item.slide = item.fade = null;
+  }
+
+  function measure() {
+    width = list.clientWidth;
+    list.style.minHeight = '';
+    for (const item of stages) {
+      settle(item);
+      item.row.open = false;
+    }
+    const closedHeight = list.getBoundingClientRect().height;
+    for (const item of stages) {
+      item.closed = item.row.getBoundingClientRect().height;
+      item.row.open = true;
+    }
+    for (const item of stages) item.expanded = item.row.getBoundingClientRect().height;
+    const tallest = Math.max(...stages.map(item => item.expanded - item.closed));
+    list.style.minHeight = Math.ceil(closedHeight + tallest) + 'px';
+    stages.forEach(settle);
+  }
+
+  function transition() {
+    if (motion.matches || !list.animate) return stages.forEach(settle);
+    const timing = {duration:selected ? 440 : 365, easing:ease, fill:'both'};
+    for (const item of stages) {
+      const {row, answer} = item;
+      const opening = selected === row;
+      if (!opening && !row.open) continue;
+      // A second click starts at the current frame, including mid-reversal.
+      const height = row.getBoundingClientRect().height;
+      const alpha = row.open ? getComputedStyle(answer).opacity : 0;
+      item.slide?.cancel();
+      item.fade?.cancel();
+      row.open = true;
+      row.classList.toggle('closing', !opening);
+      const target = opening ? item.expanded : item.closed;
+      const slide = row.animate({height:[height + 'px', target + 'px']}, timing);
+      item.slide = slide;
+      item.fade = answer.animate({opacity:[alpha, opening ? 1 : 0]},
+        {...timing, easing:opening ? 'ease-in' : 'ease-out'});
+      slide.onfinish = () => { if (item.slide === slide) settle(item); };
+    }
+  }
+  measure();
+  document.fonts.ready.then(measure);
+  motion.addEventListener('change', measure);
+  new ResizeObserver(() => { if (list.clientWidth !== width) measure(); }).observe(list);
+}
+setupDelivery();
 
 const dialog = document.querySelector('#bid-dialog');
 const form = document.querySelector('#bid-form');

@@ -101,17 +101,19 @@ figcaption {font-size:clamp(1.3rem,1.75vw,2rem);margin-top:1.3rem;font-weight:74
 figcaption span {display:block;color:var(--muted);font-size:1rem;margin-top:8px;line-height:1.4;letter-spacing:0;font-weight:450;font-stretch:100%}
 #delivery .section-head>p,.stage-list p {color:#d9d1c4}
 .process {display:grid;grid-template-columns:1fr 1fr;gap:min(6vw,7rem);align-items:stretch}
-.stage-image {position:relative;min-height:415px;overflow:hidden}
-.stage-image img {position:absolute;inset:0}
-.stage-list {align-self:center}
+.stage-image {position:relative;min-height:415px;overflow:hidden;isolation:isolate}
+.stage-image img {position:absolute;inset:0;mix-blend-mode:plus-lighter;transition:opacity .44s cubic-bezier(.25,.65,.25,1)}
+.stage-image img[aria-hidden=true] {opacity:0}
+.stage-list {align-self:start;overflow-anchor:none}
 .stage-list h3 {margin-bottom:1.75rem}
-details {border-block-start:1px solid #efe8da42}
+details {border-block-start:1px solid #efe8da42;overflow:clip}
 details:last-child {border-bottom:1px solid #efe8da42}
 summary {display:flex;align-items:center;justify-content:space-between;gap:1rem;cursor:pointer;list-style:none;font-size:clamp(1.16rem,1.38vw,1.65rem);font-weight:590;line-height:1.25;padding-block:1.24rem;transition:color .25s}
 summary::-webkit-details-marker {display:none}
-summary::after {content:"";flex:none;background:linear-gradient(var(--gold),var(--gold)) center/100% 2px no-repeat,linear-gradient(var(--gold),var(--gold)) center/2px 100% no-repeat;width:18px;height:18px}
-details[open] summary::after {background-size:100% 2px,0 0}
-details[open] summary,summary:hover {color:var(--gold)}
+summary:focus-visible {outline-offset:-3px}
+summary::after {content:"";flex:none;background:linear-gradient(var(--gold),var(--gold)) center/100% 2px no-repeat,linear-gradient(var(--gold),var(--gold)) center/2px 100% no-repeat;width:18px;height:18px;transition:background-size .32s ease}
+details[open]:not(.closing) summary::after {background-size:100% 2px,2px 0}
+details[open]:not(.closing) summary,summary:hover {color:var(--gold)}
 .stage-list p {max-width:54ch;padding-bottom:1.4rem}
 .markets {display:grid;grid-template-columns:1fr 1fr}
 .markets>img {width:100%;height:100%;min-height:0;object-fit:cover}
